@@ -11,7 +11,7 @@ export async function getStream(cameraId: string, signal?: AbortSignal): Promise
 
 export async function updateStream(cameraId: string, enabled: boolean, signal?: AbortSignal): Promise<StreamResponse> {
   try {
-    // PATCH persists desired state; only a subsequent GET checks MediaMTX runtime.
+    // PATCH persists enabled state; only a subsequent GET probes the direct RTSP source.
     return (await apiClient.patch<StreamResponse>(cameraPath(cameraId, '/stream'), { enabled }, { signal })).data
   } catch (error) {
     throw normalizeApiError(error)

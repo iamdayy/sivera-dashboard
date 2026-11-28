@@ -76,7 +76,7 @@
     <Card>
       <div class="card-header">
         <h2 class="card-title">Kesehatan Backend</h2>
-        <p class="card-description">Probe <code class="font-mono text-xs bg-frame px-1 rounded">/health</code> memeriksa API dan database, bukan worker, MediaMTX, atau izin key.</p>
+        <p class="card-description">Probe <code class="font-mono text-xs bg-frame px-1 rounded">/health</code> memeriksa API dan database, bukan worker atau izin key.</p>
       </div>
       <div class="card-content space-y-3">
         <Button 

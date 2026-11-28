@@ -28,7 +28,7 @@ const { getApiKey, hasApiKey, busy: scopeBusy, isActive } = useConnectionScope()
 const cameraId = computed(() => (route.params.id as string) || (route.query.camera as string) || '')
 const camera = ref<Camera | null>(null)
 const cameraError = ref('')
-const streamStatus = ref<'disabled' | 'idle' | 'online' | 'offline' | 'unknown'>('unknown')
+const streamStatus = ref<'disabled' | 'pending' | 'idle' | 'online' | 'offline' | 'unknown'>('unknown')
 
 const pageTitle = computed(() => {
   if (route.name === 'Calibrations') return 'Manajemen Kalibrasi'
@@ -173,7 +173,7 @@ async function loadCamera() {
   try {
     camera.value = await getCamera(cameraId.value)
     const status = await getCameraStreamStatus(cameraId.value)
-    streamStatus.value = status.status as 'disabled' | 'idle' | 'online' | 'offline' | 'unknown'
+    streamStatus.value = status.status as 'disabled' | 'pending' | 'idle' | 'online' | 'offline' | 'unknown'
   } catch (error) {
     cameraError.value = normalizeApiError(error).message
   }

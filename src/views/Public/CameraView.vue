@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PublicWhepPlayer from '@/components/media/PublicWhepPlayer.vue'
+import MjpegPlayer from '@/components/media/MjpegPlayer.vue'
 import { Badge, Button } from '@/components/ui'
 import { createSSEConnection } from '@/services/publicPredictions'
 import type { AutoPredictionLivePayload, LatestPrediction } from '@/types'
@@ -18,11 +18,11 @@ const eventSource = ref<EventSource | null>(null)
 const connected = ref(false)
 const lastUpdate = ref<Date | null>(null)
 
-// Canvas overlay for segmentation mask rendered on top of the live video frame
+// Canvas overlay for segmentation mask rendered on top of the live MJPEG frame
 const maskCanvas = shallowRef<HTMLCanvasElement | null>(null)
-const playerRef = shallowRef<{ videoRef: HTMLVideoElement | null } | null>(null)
+const playerRef = shallowRef<{ imageRef: HTMLImageElement | null } | null>(null)
 
-const videoRef = computed(() => playerRef.value?.videoRef ?? null)
+const imageRef = computed(() => playerRef.value?.imageRef ?? null)
 
 const publicApiBase = import.meta.env.VITE_API_BASE_URL || ''
 
@@ -91,15 +91,15 @@ const isStale = computed(() => {
 
 // Draw the real mask overlay on the canvas, aligned to the live video frame.
 function drawMask() {
-  if (!maskCanvas.value || !videoRef.value) return
+  if (!maskCanvas.value || !imageRef.value) return
 
   const canvas = maskCanvas.value
-  const video = videoRef.value
+  const image = imageRef.value
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
-  canvas.width = video.videoWidth || 0
-  canvas.height = video.videoHeight || 0
+  canvas.width = image.naturalWidth || 0
+  canvas.height = image.naturalHeight || 0
   ctx.clearRect(0, 0, canvas.width, canvas.height)
 
   const seg = livePayload.value?.segmentation
@@ -125,7 +125,6 @@ function drawMask() {
 }
 
 watch(livePayload, drawMask)
-watch(() => videoRef.value?.videoWidth, drawMask)
 
 onMounted(() => {
   fetchLatestPrediction()
@@ -139,10 +138,10 @@ onUnmounted(() => {
   }
 })
 
-function getImageUrl(path: string): string {
-  if (!path) return ''
-  if (path.startsWith('http')) return path
-  return `${publicApiBase}/api/v1/public/cameras/${cameraId}/latest-prediction/outputs/${path}/image`
+function getImageUrl(outputType: string): string {
+  if (!outputType) return ''
+  if (outputType.startsWith('http')) return outputType
+  return `${publicApiBase}/api/v1/public/cameras/${cameraId}/latest-prediction/outputs/${encodeURIComponent(outputType)}/image`
 }
 </script>
 
@@ -180,11 +179,11 @@ function getImageUrl(path: string): string {
         <!-- Live Video + Overlay -->
         <div class="card overflow-hidden">
           <div class="relative aspect-video bg-gray-900 rounded-lg overflow-hidden">
-            <PublicWhepPlayer ref="playerRef" :camera-id="cameraId" class="w-full h-full" />
+            <MjpegPlayer ref="playerRef" :camera-id="cameraId" class="w-full h-full" @frame-loaded="drawMask" />
 
             <!-- Segmentation Overlay Canvas (real mask on top of live video) -->
             <canvas ref="maskCanvas" v-if="livePayload?.segmentation?.has_mask"
-              class="absolute inset-0 pointer-events-none" style="mix-blend-mode: multiply;" />
+              class="absolute inset-0 w-full h-full object-contain pointer-events-none" style="mix-blend-mode: multiply;" />
 
             <!-- Status indicator overlay -->
             <div class="absolute top-3 right-3 flex gap-2">
@@ -277,7 +276,7 @@ function getImageUrl(path: string): string {
                 </div>
                 <div class="aspect-video relative bg-neutral-bg">
                   <img v-if="latestPrediction?.outputs[outputType]"
-                    :src="getImageUrl(latestPrediction.outputs[outputType])" :alt="outputType"
+                    :src="getImageUrl(outputType)" :alt="outputType"
                     class="w-full h-full object-cover" />
                   <div v-else class="absolute inset-0 flex items-center justify-center text-text-muted">
                     Tidak tersedia

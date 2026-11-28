@@ -245,9 +245,6 @@ export interface StreamResponse {
   camera_id: string
   enabled: boolean
   status: string
-  synced: boolean
-  whep_url: string | null
-  tracks: string[]
   checked_at: string
 }
 
