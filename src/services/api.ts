@@ -159,7 +159,6 @@ function safeText(value: unknown): string | undefined {
 const codeMessages: Record<string, string> = {
   capture_already_active: 'Masih ada sesi capture aktif untuk kamera ini. Lanjutkan sesi tersebut.',
   stream_disabled: 'Stream kamera belum diaktifkan.',
-  stream_sync_pending: 'Konfigurasi stream belum tersinkron dengan MediaMTX. Periksa kembali status stream.',
   snapshot_not_found: 'Belum ada snapshot untuk kamera ini.',
   snapshot_stale: 'Snapshot terakhir sudah terlalu lama. Ambil snapshot baru.',
   snapshot_source_changed: 'Sumber kamera telah berubah. Ambil snapshot baru.',
@@ -201,7 +200,6 @@ const codeMessages: Record<string, string> = {
   calibration_insufficient_images: 'Gambar yang memenuhi syarat belum cukup untuk compute. Buat sesi capture baru dengan lebih banyak gambar chessboard yang diterima.',
   calibration_source_changed: 'Sumber kamera berubah sejak capture. Buat sesi capture baru untuk sumber kamera saat ini.',
   capture_not_finished: 'Capture masih berjalan. Tunggu selesai atau hentikan capture sebelum memulai compute.',
-  stream_service_not_configured: 'MediaMTX belum diaktifkan atau konfigurasinya belum lengkap pada layanan pemroses. Minta operator memeriksa konfigurasi API dan worker capture.',
 }
 
 export function apiErrorFromResponse(status: number, data: unknown): ApiError {

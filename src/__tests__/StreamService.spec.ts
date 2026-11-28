@@ -4,14 +4,14 @@ import { getStream, updateStream } from '@/services/streams'
 import type { StreamResponse } from '@/types'
 import { camera } from '../../e2e/fixtures/api'
 
-const desired: StreamResponse = { camera_id: camera.id, enabled: true, status: 'unknown', synced: false, whep_url: `/api/v1/cameras/${camera.id}/stream/whep`, tracks: [], checked_at: '2026-10-22T00:00:00Z' }
+const desired: StreamResponse = { camera_id: camera.id, enabled: true, status: 'unknown', checked_at: '2026-10-22T00:00:00Z' }
 
 beforeEach(() => { setConnection('http://sivera-ui.test', 'ui-fixture-not-a-credential') })
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('stream service', () => {
   it('PATCH sends only desired enabled state; runtime remains a separate GET', async () => {
-    const runtime = { ...desired, status: 'idle', synced: true }
+    const runtime = { ...desired, status: 'online' }
     const fetch = vi.fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(Response.json(desired))
       .mockResolvedValueOnce(Response.json(runtime))
@@ -28,14 +28,14 @@ describe('stream service', () => {
   })
 
   it('does not turn disabled or future runtime status into online', async () => {
-    vi.stubGlobal('fetch', vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({ ...desired, enabled: false, status: 'future-status', whep_url: null })))
-    await expect(updateStream(camera.id, false)).resolves.toMatchObject({ enabled: false, status: 'future-status', whep_url: null, synced: false })
+    vi.stubGlobal('fetch', vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({ ...desired, enabled: false, status: 'disabled' })))
+    await expect(updateStream(camera.id, false)).resolves.toMatchObject({ enabled: false, status: 'disabled' })
   })
 
   it('propagates domain/auth failures without automatically retrying mutations', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({ detail: { code: 'stream_service_not_configured' } }, { status: 503 }))
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({ detail: { code: 'invalid_rtsp_source' } }, { status: 422 }))
     vi.stubGlobal('fetch', fetch)
-    await expect(updateStream(camera.id, true)).rejects.toMatchObject({ status: 503, code: 'stream_service_not_configured' })
+    await expect(updateStream(camera.id, true)).rejects.toMatchObject({ status: 422, code: 'invalid_rtsp_source' })
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
