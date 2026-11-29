@@ -6,33 +6,31 @@ Frontend dashboard SIVERA untuk pengelolaan kamera, kalibrasi, referensi tanah, 
 
 Salin `.env.example` ke konfigurasi lokal dan isi `VITE_API_BASE_URL` dengan origin backend, misalnya `http://localhost:8000`, tanpa `/api/v1`. Request kamera memakai `/api/v1/cameras`; `/health`, `/docs`, dan `/files` di luar prefix. Pengaturan lama dengan `/api/v1` ditampilkan sebagai migrasi yang perlu disimpan kembali; path lain ditolak, bukan dialihkan diam-diam ke backend lain.
 
-API Key dimasukkan lewat Pengaturan dan disimpan di browser ini. Key dikirim melalui `X-API-Key`, bukan query atau Bearer token. Jangan menaruh privileged production key dalam `VITE_*`, source, atau repository. Produksi memerlukan keputusan secret handling server-side tersendiri. Probe kesehatan dan verifikasi akses `camera:read` terpisah; keduanya bukan bukti worker, MediaMTX, izin operasi lain, atau kamera berfungsi.
+API Key dimasukkan lewat Pengaturan dan disimpan di browser ini. Key dikirim melalui `X-API-Key`, bukan query atau Bearer token. Jangan menaruh privileged production key dalam `VITE_*`, source, atau repository. Produksi memerlukan keputusan secret handling server-side tersendiri. Probe kesehatan dan verifikasi akses `camera:read` terpisah; keduanya bukan bukti worker, live stream MJPEG, izin operasi lain, atau kamera berfungsi.
 
 RTSP input hanya untuk penggantian sumber dan tidak dibaca kembali. Kosong saat edit mempertahankan sumber; penghapusan memerlukan konfirmasi. Preview/download artefak memakai authenticated fetch dan object URL lokal. Redirect dan origin artefak eksternal ditolak agar key tidak diteruskan.
 
-## Status integrasi MediaMTX
+## Status live stream (RTSP → MJPEG)
 
-Rencana dan hasil tiap tahap dicatat di [`.agents/plan/mediamtx-execution.md`](.agents/plan/mediamtx-execution.md). Backend saat ini menyediakan stream/WHEP, capture/compute, snapshot, dan persisted queued prediction (`upload`, `rtsp_frame`, `latest_rtsp`), tetapi UI workflow baru belum seluruhnya diterapkan. Tes mock membuktikan perilaku frontend, bukan playback/inference nyata. Live OpenAPI pada 25 Oktober 2026 memuat endpoint skala kedalaman aktif untuk ground model tertentu; ketersediaan worker dan file/versi model tidak tercakup pemeriksaan konfigurasi ini.
+Sejak 28 November 2026 backend tidak lagi memakai MediaMTX/WHEP: live stream publik kini RTSP langsung ke MJPEG (`GET /api/v1/public/cameras/{camera_id}/stream.mjpeg`, maks 4 penonton, HTTP 429 bila penuh). Player di dashboard adalah `src/components/media/MjpegPlayer.vue` (halaman publik `src/views/Public/CameraView.vue`); tes mock-nya ada di `src/__tests__/MjpegPlayer.spec.ts`. Tes mock membuktikan perilaku frontend, bukan playback/inference nyata. Live OpenAPI pada 25 Oktober 2026 memuat endpoint skala kedalaman aktif untuk ground model tertentu; ketersediaan worker dan file/versi model tidak tercakup pemeriksaan konfigurasi ini.
 
-Historis: backend sebelumnya memakai request kamera tanpa prefix, belum mengimplementasikan RTSP prediction, dan menjalankan upload prediction secara sinkron. Kontrak tersebut tidak berlaku untuk snapshot MediaMTX pada `openapi.json` saat ini. Tetap periksa live `/openapi.json` saat berganti deployment.
+Historis: backend sebelumnya memakai request kamera tanpa prefix, belum mengimplementasikan RTSP prediction, dan menjalankan upload prediction secara sinkron, lalu sempat memakai MediaMTX/WHEP untuk live stream. Kontrak-kontrak lama itu tidak berlaku lagi; periksa live `/openapi.json` saat berganti deployment. Rencana lama MediaMTX tersimpan di [`.agents/plan/mediamtx-execution.md`](.agents/plan/mediamtx-execution.md) sebagai arsip.
 
 ### Live view publik
 
-Buka `/public/cameras/<camera_id>` untuk playback tanpa API Key. Halaman memakai `VITE_API_BASE_URL` sebagai origin API dan endpoint `/api/v1/public/cameras/{camera_id}/stream/whep`. Administrator mengaktifkan stream melalui pengelolaan kamera.
+Buka `/public/cameras/<camera_id>` untuk playback tanpa API Key. Halaman memakai `VITE_API_BASE_URL` sebagai origin API dan endpoint `GET /api/v1/public/cameras/{camera_id}/stream.mjpeg` (komponen `MjpegPlayer.vue`, stream `multipart/x-mixed-replace`). Maksimal 4 penonton bersamaan; penonton ke-5 mendapat HTTP 429. Administrator mengaktifkan stream melalui pengelolaan kamera.
 
-WHEP memerlukan OPTIONS **204**, POST **201** dengan SDP answer dan `Location` backend, serta DELETE **204**. Header `Location`, `ETag`, `Link`, `Accept-Post`, dan `Accept-Patch` harus diekspos lewat CORS backend. OPTIONS preflight CORS boleh **200**. Error “Respons signaling WHEP tidak valid” pada proxy lama diperbaiki di backend; restart API yang berjalan tanpa reload setelah pembaruan.
-
-Verifikasi Chrome lokal pada 31 Oktober 2026 berhasil memutar 1920×1080 dan menutup sesi saat navigasi. Tes live berikut memeriksa playback, header yang terbaca browser, dan cleanup tanpa mengirim prediksi:
+Tidak ada lagi signaling WHEP: tidak ada OPTIONS/POST SDP dan tidak ada sesi yang perlu ditutup saat navigasi. Verifikasi Chrome lokal pada 31 Oktober 2026 memutar 1920×1080 lewat WHEP — playback itu sudah tidak berlaku karena WHEP dihapus 28 November 2026. Tes live MJPEG end-to-end belum ada; tes live berikut memeriksa kontrak backend publik tanpa mengirim prediksi (gunakan `e2e/live-backend.spec.ts`):
 
 ```sh
 PLAYWRIGHT_BASE_URL=http://localhost:5173 \
 PLAYWRIGHT_CHROMIUM_CHANNEL=chrome \
 SIVERA_API_BASE_URL=http://localhost:8000 \
 SIVERA_CAMERA_ID='<camera_uuid>' \
-bun run test:e2e e2e/public-whep.live.spec.ts --project=chromium
+bun run test:e2e e2e/live-backend.spec.ts --project=chromium
 ```
 
-Gunakan Chrome yang terpasang atau hilangkan `PLAYWRIGHT_CHROMIUM_CHANNEL` untuk browser Playwright. Dev server harus memakai `VITE_API_BASE_URL` yang sama. Tanpa variabel kamera/API, tes live dilewati. Tes unit kontrak/state publik ada di `PublicWhepService.spec.ts` dan `usePublicWhepPlayer.spec.ts`; keduanya memakai mock. Segmentasi positif dan penyimpanan volume berubah masih memerlukan uji scene sampah.
+Gunakan Chrome yang terpasang atau hilangkan `PLAYWRIGHT_CHROMIUM_CHANNEL` untuk browser Playwright. Dev server harus memakai `VITE_API_BASE_URL` yang sama. Tanpa variabel kamera/API, tes live dilewati. Tes unit player publik ada di `src/__tests__/MjpegPlayer.spec.ts`; memakai mock. Segmentasi positif dan penyimpanan volume berubah masih memerlukan uji scene sampah.
 
 ## Eksekusi readiness dan perjalanan operator
 
