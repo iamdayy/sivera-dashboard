@@ -95,7 +95,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useApiStore } from '@/stores/api'
 import { useAuthStore } from '@/stores/auth'
-import { ChartColumn, LayoutDashboard, Video, Settings, X } from '@lucide/vue'
+import { ChartColumn, KeyRound, LayoutDashboard, Users, Video, Settings, X } from '@lucide/vue'
 import type { Component } from 'vue'
 
 interface NavItem {
@@ -125,11 +125,14 @@ const allNavItems: NavItem[] = [
   { path: '/dashboard', label: 'Ringkasan', icon: LayoutDashboard },
   { path: '/dashboard/predictions', label: 'Hasil', icon: ChartColumn },
   { path: '/dashboard/cameras', label: 'Kamera', icon: Video, adminOnly: true },
+  { path: '/dashboard/users', label: 'Pengguna', icon: Users, adminOnly: true },
+  { path: '/dashboard/api-keys', label: 'API Keys', icon: KeyRound, adminOnly: true },
   { path: '/dashboard/settings', label: 'Pengaturan', icon: Settings },
 ]
 
-// Menu tulis (Kamera) hanya untuk Admin; Ringkasan, Hasil, dan Pengaturan
-// tampil untuk semua peran yang sudah login. Penegakan sebenarnya di backend.
+// Menu tulis (Kamera, Pengguna, API Keys) hanya untuk Admin; Ringkasan,
+// Hasil, dan Pengaturan tampil untuk semua peran yang sudah login.
+// Penegakan sebenarnya di backend.
 const navItems = computed(() => allNavItems.filter((item) => !item.adminOnly || authStore.isAdmin))
 
 const hasApiKey = computed(() => apiStore.hasApiKey)

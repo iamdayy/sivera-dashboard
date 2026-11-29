@@ -5,7 +5,7 @@
     <Card>
       <div class="card-header">
         <h2 class="card-title">Konfigurasi API</h2>
-        <p class="card-description">Atur alamat backend dan periksa akses API Key Anda.</p>
+        <p class="card-description">Atur alamat backend. API key kini dikelola Admin di halaman API Keys — login pengguna adalah cara masuk utama.</p>
       </div>
       <div class="card-content space-y-4">
         <form @submit.prevent="saveApiConfig" class="space-y-4">
@@ -28,35 +28,6 @@
           <div v-if="apiStore.configurationNotice || migrationMessage" class="p-3 rounded-lg bg-warning-bg/50 border border-warning-border">
             <p class="font-medium text-text">Konfigurasi alamat API</p>
             <p class="text-sm text-text-muted mt-1">{{ migrationMessage || apiStore.configurationNotice }}</p>
-          </div>
-
-          <div class="space-y-2">
-            <Label for="api-key">API Key</Label>
-            <div class="flex flex-col gap-2 min-[400px]:flex-row">
-              <Input
-                id="api-key"
-                v-model="apiKey"
-                :type="showApiKey ? 'text' : 'password'"
-                autocomplete="off"
-                :spellcheck="false"
-                aria-describedby="api-key-help"
-                placeholder="Masukkan API Key Anda"
-                class="input"
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                :aria-pressed="showApiKey"
-                aria-controls="api-key"
-                @click="showApiKey = !showApiKey"
-                class="btn-sm"
-              >
-                {{ showApiKey ? 'Sembunyikan' : 'Tampilkan' }}
-              </Button>
-            </div>
-            <p id="api-key-help" class="text-sm text-text-muted">
-              Dikirim melalui header <code class="font-mono text-xs bg-frame px-1 rounded">X-API-Key</code> dan disimpan di browser ini. Jangan gunakan key produksi berprivilege tinggi.
-            </p>
           </div>
 
           <Button type="submit" :disabled="savingConfig" :aria-busy="savingConfig" variant="primary" class="w-full sm:w-auto">
@@ -136,10 +107,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 const apiStore = useApiStore()
 const toast = useToast()
 const apiBaseUrl = ref(apiStore.origin)
-const apiKey = ref(apiStore.apiKey)
 const migrationMessage = ref('')
 const healthMessage = ref('')
-const showApiKey = ref(false)
 const savingConfig = ref(false)
 const connectionTested = ref(false)
 const connectionSuccess = ref(false)
@@ -150,8 +119,6 @@ onScopeDispose(() => { active = false })
 
 watch(() => apiStore.generation, () => {
   apiBaseUrl.value = apiStore.origin
-  apiKey.value = apiStore.apiKey
-  showApiKey.value = false
   migrationMessage.value = ''
   connectionTested.value = false
   connectionMessage.value = ''
@@ -173,7 +140,9 @@ async function saveApiConfig() {
   connectionTested.value = false
   let context = getConnectionContext()
   try {
-    const { migrated } = apiStore.configure(apiBaseUrl.value, apiKey.value)
+    // API key tersimpan (bila ada) dipertahankan apa adanya — UI ini tidak
+    // lagi bisa mengubahnya sejak Fase 4; key dikelola di halaman API Keys.
+    const { migrated } = apiStore.configure(apiBaseUrl.value, apiStore.apiKey)
     migrationMessage.value = migrated ? 'Prefix /api/v1 telah dipisahkan; alamat tersimpan hanya origin.' : ''
     apiBaseUrl.value = apiStore.origin
     context = getConnectionContext()

@@ -1,3 +1,5 @@
+import type { UserRole } from '@/stores/auth'
+
 // Tipe API yang sinkron dengan schema backend (api/schemas/*.py).
 // ID selalu UUID string. Field nullable sesuai Optional di Pydantic.
 
@@ -457,4 +459,87 @@ export interface LatestPrediction {
   volume_liters: number | null
   outputs: Record<string, string>
   seg_classes: string[] | null
+}
+
+// ---- Administrasi pengguna & API key (UC3/UC4, Fase 2 backend, Fase 4 dashboard) ----
+// Sinkron dengan api/schemas/auth.py (UserResponse), api/schemas/users.py,
+// dan api/schemas/api_keys.py di backend. ID selalu UUID string.
+
+export interface AdminUser {
+  id: string
+  email: string
+  full_name: string
+  role: UserRole
+  is_active: boolean
+  created_at: string
+  last_login_at: string | null
+}
+
+export type UserList = PaginatedList<AdminUser>
+
+export interface CreateUserPayload {
+  email: string
+  full_name: string
+  password: string
+  role: UserRole
+}
+
+export interface UpdateUserPayload {
+  full_name?: string
+  role?: UserRole
+  is_active?: boolean
+}
+
+export interface ResetPasswordPayload {
+  new_password: string
+}
+
+/** Scope yang boleh dibawa sebuah API key: semua scope peran + ground_ref:write. */
+export const KNOWN_SCOPES: readonly string[] = [
+  'camera:read',
+  'camera:write',
+  'calibration:read',
+  'calibration:write',
+  'ground_ref:read',
+  'ground_ref:write',
+  'predict:read',
+  'predict:write',
+  'users:read',
+  'users:write',
+  'api_keys:read',
+  'api_keys:write',
+]
+
+export interface ApiKeyItem {
+  id: string
+  name: string
+  scopes: string[]
+  camera_id: string | null
+  is_active: boolean
+  expires_at: string | null
+  last_used_at: string | null
+  created_at: string
+  created_by_user_id: string | null
+}
+
+export type ApiKeyList = PaginatedList<ApiKeyItem>
+
+/** Hanya dikembalikan sekali, saat pembuatan. Tidak pernah muncul di list/detail. */
+export interface ApiKeyCreateResponse extends ApiKeyItem {
+  api_key: string
+}
+
+export interface CreateApiKeyPayload {
+  name: string
+  scopes: string[]
+  camera_id?: string | null
+  expires_at?: string | null
+}
+
+export interface UpdateApiKeyPayload {
+  name?: string
+  scopes?: string[]
+  camera_id?: string | null
+  is_active?: boolean
+  expires_at?: string | null
 }

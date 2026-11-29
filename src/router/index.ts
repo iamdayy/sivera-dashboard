@@ -2,6 +2,8 @@ import Dashboard from '@/views/Dashboard/Index.vue'
 import LandingPage from '@/views/LandingPage.vue'
 import { useAuthStore } from '@/stores/auth'
 import { createRouter, createWebHistory } from 'vue-router'
+import type { RouteLocationNormalized } from 'vue-router'
+import { toast } from 'vue-sonner'
 
 const routes = [
   {
@@ -37,6 +39,18 @@ const routes = [
         path: 'cameras',
         name: 'Cameras',
         component: () => import('@/views/Dashboard/Cameras.vue')
+      },
+      {
+        path: 'users',
+        name: 'Users',
+        component: () => import('@/views/Dashboard/Users.vue'),
+        meta: { roles: ['admin'] }
+      },
+      {
+        path: 'api-keys',
+        name: 'ApiKeys',
+        component: () => import('@/views/Dashboard/ApiKeys.vue'),
+        meta: { roles: ['admin'] }
       },
       {
         path: 'predictions',
@@ -83,17 +97,29 @@ const router = createRouter({
 // /login, tampilan kamera publik) bebas diakses. Tanpa access token, guard
 // mencoba silent refresh sekali (bila refresh token tersimpan); gagal →
 // redirect ke /login dengan tujuan awal agar kembali setelah login.
+// Fase 4 RBAC: rute dengan meta.roles hanya untuk peran tersebut; peran lain
+// diarahkan ke Dashboard dengan pesan. Penegakan sebenarnya di backend.
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   if (to.meta.public) {
     if (to.name === 'Login' && auth.isAuthenticated) return { name: 'DashboardHome' }
     return true
   }
-  if (auth.isAuthenticated) return true
+  if (auth.isAuthenticated) return checkRoles(to)
   // refresh() no-op cepat bila tidak ada token tersimpan.
   const restored = await auth.refresh().catch(() => false)
-  if (restored) return true
+  if (restored) return checkRoles(to)
   return { name: 'Login', query: { redirect: to.fullPath } }
 })
+
+function checkRoles(to: RouteLocationNormalized): boolean | { name: string } {
+  const auth = useAuthStore()
+  const roles = to.meta.roles as string[] | undefined
+  if (roles && auth.role && !roles.includes(auth.role)) {
+    toast.error('Halaman ini hanya untuk Admin.')
+    return { name: 'DashboardHome' }
+  }
+  return true
+}
 
 export default router

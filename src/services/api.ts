@@ -143,7 +143,7 @@ apiClient.interceptors.request.use((config) => {
   const context = getConnectionContext()
   if (!context.origin) throw { status: null, message: 'Atur origin API yang valid di Pengaturan.' }
   const target = new URL(config.url || '', context.origin)
-  if (target.origin !== context.origin || target.username || target.password || target.hash || config.auth || config.baseURL !== context.origin || !(/^\/api\/v1\/cameras(?:\/|$)/.test(target.pathname) || /^\/api\/v1\/auth(?:\/|$)/.test(target.pathname) || target.pathname === '/health')) {
+  if (target.origin !== context.origin || target.username || target.password || target.hash || config.auth || config.baseURL !== context.origin || !(/^\/api\/v1\/cameras(?:\/|$)/.test(target.pathname) || /^\/api\/v1\/auth(?:\/|$)/.test(target.pathname) || /^\/api\/v1\/users(?:\/|$)/.test(target.pathname) || /^\/api\/v1\/api-keys(?:\/|$)/.test(target.pathname) || target.pathname === '/health')) {
     throw { status: null, message: 'Tujuan request API tidak diizinkan.' }
   }
   config.baseURL = context.origin
@@ -281,8 +281,20 @@ export function apiErrorFromResponse(status: number, data: unknown): ApiError {
   }
 }
 
-export function normalizeApiError(error: unknown): ApiError {
-  if (axios.isCancel(error) || (error instanceof Error && error.name === 'AbortError')) {
+/** Pesan detail string dari respons error API, bila ada.
+ * Dipakai halaman admin agar guard backend tampil apa adanya (mis. pesan
+ * 403 "Admin cannot deactivate their own account") — normalizeApiError
+ * mengganti 403 dengan pesan generik, dan pesan itu menyesatkan untuk
+ * pengguna yang login dengan JWT. */
+export function apiErrorDetail(error: unknown): string | null {
+  if (axios.isAxiosError(error) && error.response) {
+    const detail = record(error.response.data)?.detail ?? error.response.data
+    return safeText(detail) ?? null
+  }
+  return null
+}
+
+export function normalizeApiError(error: unknown): ApiError {  if (axios.isCancel(error) || (error instanceof Error && error.name === 'AbortError')) {
     return { status: null, message: 'Permintaan dibatalkan.', cancelled: true }
   }
   if (axios.isAxiosError(error) && error.response) {

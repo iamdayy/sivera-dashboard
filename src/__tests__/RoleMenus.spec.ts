@@ -42,7 +42,7 @@ beforeEach(() => {
 
 describe('sidebar menus per role (Fase 3)', () => {
   it.each([
-    ['admin', ['Ringkasan', 'Hasil', 'Kamera', 'Pengaturan']],
+    ['admin', ['Ringkasan', 'Hasil', 'Kamera', 'Pengguna', 'API Keys', 'Pengaturan']],
     ['operator', ['Ringkasan', 'Hasil', 'Pengaturan']],
     ['viewer', ['Ringkasan', 'Hasil', 'Pengaturan']],
   ] as const)('shows %s menus for %s', async (role, expectedLabels) => {
