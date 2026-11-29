@@ -102,7 +102,7 @@
               </div>
             </dl>
             <p v-if="cameraDetailError" class="text-sm text-negative" role="alert">{{ cameraDetailError }} Metadata di atas masih mengikuti daftar kamera.</p>
-            <div class="text-sm text-text-muted">
+            <div v-if="canManageCameras" class="text-sm text-text-muted">
               <p>Status online dan usia frame diperiksa di Manajemen Kamera.</p>
               <RouterLink :to="{ path: '/dashboard/cameras', query: { camera: selectedCamera.id } }" class="inline-flex min-h-11 items-center text-brand underline">Periksa Kamera dan Stream</RouterLink>
             </div>
@@ -128,6 +128,7 @@
                     </p>
                   </div>
                   <RouterLink
+                    v-if="canManageCameras"
                     :to="{ path: '/dashboard/calibrations', query: { camera: selectedCamera.id } }"
                     class="btn btn-ghost btn-sm min-h-11 shrink-0"
                   >
@@ -145,6 +146,7 @@
                     </p>
                   </div>
                   <RouterLink
+                    v-if="canManageCameras"
                     :to="{ path: '/dashboard/ground-references', query: { camera: selectedCamera.id } }"
                     class="btn btn-ghost btn-sm min-h-11 shrink-0"
                   >
@@ -161,7 +163,7 @@
                       {{ readiness.has_active_depth_scale ? 'Skala aktif tersedia untuk model ground ini.' : 'Skala aktif belum dapat digunakan. Selesaikan prasyarat yang tercantum.' }}
                     </p>
                   </div>
-                  <RouterLink :to="{ path: '/dashboard/depth-scales', query: { camera: selectedCamera.id } }" class="btn btn-ghost btn-sm min-h-11 shrink-0">
+                  <RouterLink v-if="canManageCameras" :to="{ path: '/dashboard/depth-scales', query: { camera: selectedCamera.id } }" class="btn btn-ghost btn-sm min-h-11 shrink-0">
                     Kelola
                   </RouterLink>
                 </li>
@@ -334,6 +336,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useApiStore } from '@/stores/api'
+import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 import { useConnectionScope } from '@/composables/useConnectionScope'
 import { listCameras, getCamera } from '@/services/cameras'
@@ -361,8 +364,13 @@ interface ChartPoint {
 const route = useRoute()
 const router = useRouter()
 const apiStore = useApiStore()
+const authStore = useAuthStore()
 const toast = useToast()
 const { isActive, getApiKey } = useConnectionScope()
+
+// Tautan setup (Kalibrasi, Referensi Tanah, Skala Kedalaman, Kamera) hanya
+// untuk Admin — Operator/Viewer melihat status kesiapan saja.
+const canManageCameras = computed(() => authStore.canManageCameras)
 
 const loading = ref(true)
 const loadError = ref<string | null>(null)

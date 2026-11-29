@@ -25,7 +25,7 @@
           <option v-for="camera in cameras" :key="camera.id" :value="camera.id">{{ camera.name }}</option>
         </select>
         <div class="flex flex-wrap items-center gap-3">
-          <Button variant="primary" class="min-h-11" :disabled="!selectedCameraId" @click="openSubmitDialog">
+          <Button v-if="canStartMeasurement" variant="primary" class="min-h-11" :disabled="!selectedCameraId" @click="openSubmitDialog">
             Jalankan Prediksi Baru
           </Button>
           <Button variant="outline" class="min-h-11" :disabled="!selectedCameraId || jobsLoading" @click="loadJobs">
@@ -277,6 +277,7 @@ import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescrip
 import PredictionResultSummary from '@/components/PredictionResultSummary.vue'
 import PredictionReadinessIssues from '@/components/PredictionReadinessIssues.vue'
 import { useApiStore } from '@/stores/api'
+import { useAuthStore } from '@/stores/auth'
 import { useToast, globalToast } from '@/composables/useToast'
 import { useJobPolling } from '@/composables/useJobPolling'
 import { listCameras } from '@/services/cameras'
@@ -298,7 +299,12 @@ import type { Camera, PredictionJob, PredictionPrerequisites, PredictionSourceTy
 const route = useRoute()
 const router = useRouter()
 const apiStore = useApiStore()
+const authStore = useAuthStore()
 const toast = useToast()
+
+// UC8 (memulai pengukuran) hanya Operator: Admin tidak punya scope
+// predict:write, Viewer hanya baca. Penegakan sebenarnya di backend.
+const canStartMeasurement = computed(() => authStore.canStartMeasurement)
 
 const cameras = ref<Camera[]>([])
 const camerasLoading = ref(false)

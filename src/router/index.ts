@@ -1,12 +1,20 @@
 import Dashboard from '@/views/Dashboard/Index.vue'
 import LandingPage from '@/views/LandingPage.vue'
+import { useAuthStore } from '@/stores/auth'
 import { createRouter, createWebHistory } from 'vue-router'
 
 const routes = [
   {
     path: '/',
     name: 'LandingPage',
-    component: LandingPage
+    component: LandingPage,
+    meta: { public: true }
+  },
+  {
+    path: '/login',
+    name: 'Login',
+    component: () => import('@/views/Login.vue'),
+    meta: { public: true }
   },
   {
     path: '/public/cameras/:cameraId',
@@ -66,7 +74,26 @@ const routes = [
   }
 ]
 
-export default createRouter({
+const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
 })
+
+// Fase 3 RBAC: semua rute /dashboard wajib login. Rute publik (landing,
+// /login, tampilan kamera publik) bebas diakses. Tanpa access token, guard
+// mencoba silent refresh sekali (bila refresh token tersimpan); gagal →
+// redirect ke /login dengan tujuan awal agar kembali setelah login.
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  if (to.meta.public) {
+    if (to.name === 'Login' && auth.isAuthenticated) return { name: 'DashboardHome' }
+    return true
+  }
+  if (auth.isAuthenticated) return true
+  // refresh() no-op cepat bila tidak ada token tersimpan.
+  const restored = await auth.refresh().catch(() => false)
+  if (restored) return true
+  return { name: 'Login', query: { redirect: to.fullPath } }
+})
+
+export default router

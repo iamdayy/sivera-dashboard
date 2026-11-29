@@ -47,8 +47,19 @@
     </nav>
 
     <div class="border-t border-frame-border p-3">
+      <template v-if="authStore.isAuthenticated">
+        <p class="truncate text-xs text-text-muted" :title="authStore.user?.email ?? ''">{{ authStore.user?.email }}</p>
+        <p class="mt-0.5 text-xs font-medium text-text">{{ authStore.roleLabel }}</p>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm mt-2 min-h-11 w-full"
+          @click="logout"
+        >
+          Keluar
+        </button>
+      </template>
       <template v-if="hasApiKey">
-        <p class="flex items-center gap-2 text-xs text-text-muted">
+        <p class="mt-2 flex items-center gap-2 text-xs text-text-muted">
           <span class="status-dot shrink-0" :class="accessStatusClass" aria-hidden="true" />
           <span>{{ accessStatusText }}</span>
         </p>
@@ -81,15 +92,18 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useApiStore } from '@/stores/api'
-import { LayoutDashboard, Video, Settings, X } from '@lucide/vue'
+import { useAuthStore } from '@/stores/auth'
+import { ChartColumn, LayoutDashboard, Video, Settings, X } from '@lucide/vue'
 import type { Component } from 'vue'
 
 interface NavItem {
   path: string
   label: string
   icon: Component
+  /** Bila true, item hanya tampil untuk Admin. */
+  adminOnly?: boolean
 }
 
 const emit = defineEmits<{
@@ -97,7 +111,9 @@ const emit = defineEmits<{
 }>()
 
 const route = useRoute()
+const router = useRouter()
 const apiStore = useApiStore()
+const authStore = useAuthStore()
 
 const isOpen = ref(false)
 const isMobile = ref(false)
@@ -105,11 +121,16 @@ const sidebarRef = ref<HTMLElement | null>(null)
 const closeButtonRef = ref<HTMLElement | null>(null)
 let previousActiveElement: HTMLElement | null = null
 
-const navItems: NavItem[] = [
+const allNavItems: NavItem[] = [
   { path: '/dashboard', label: 'Ringkasan', icon: LayoutDashboard },
-  { path: '/dashboard/cameras', label: 'Kamera', icon: Video },
+  { path: '/dashboard/predictions', label: 'Hasil', icon: ChartColumn },
+  { path: '/dashboard/cameras', label: 'Kamera', icon: Video, adminOnly: true },
   { path: '/dashboard/settings', label: 'Pengaturan', icon: Settings },
 ]
+
+// Menu tulis (Kamera) hanya untuk Admin; Ringkasan, Hasil, dan Pengaturan
+// tampil untuk semua peran yang sudah login. Penegakan sebenarnya di backend.
+const navItems = computed(() => allNavItems.filter((item) => !item.adminOnly || authStore.isAdmin))
 
 const hasApiKey = computed(() => apiStore.hasApiKey)
 const accessStatus = computed(() => apiStore.accessStatus)
@@ -192,6 +213,12 @@ function toggle() {
 
 function onNavigate() {
   if (isMobile.value) close()
+}
+
+async function logout() {
+  await authStore.logout()
+  onNavigate()
+  await router.push('/login')
 }
 
 function onKeydown(event: KeyboardEvent) {

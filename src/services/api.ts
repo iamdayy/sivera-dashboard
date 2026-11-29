@@ -35,6 +35,42 @@ export const connectionState = shallowRef(initialConnection())
 let connectionController = new AbortController()
 let connectionKey = localStorage.getItem('api_key') || ''
 
+// Access token JWT dari login pengguna (Fase 3 RBAC). Disimpan di memori
+// saja — tidak pernah di localStorage. Refresh token hidup di localStorage
+// dan dikelola store auth; lihat src/stores/auth.ts.
+let accessToken = ''
+
+export function setAccessToken(token: string): void {
+  accessToken = token
+}
+
+export function getAccessToken(): string {
+  return accessToken
+}
+
+export function clearAccessToken(): void {
+  accessToken = ''
+}
+
+// Handler sesi, didaftarkan oleh store auth (main.ts) supaya service ini
+// tidak bergantung ke Pinia/router (hindari import siklis).
+export interface SessionRefreshResult {
+  /** true bila refresh berhasil dan request boleh diulang. */
+  refreshed: boolean
+  /** true bila refresh token dipastikan tidak valid — sesi sudah berakhir. */
+  sessionDead: boolean
+}
+let sessionRefreshHandler: (() => Promise<SessionRefreshResult>) | null = null
+let sessionExpiredHandler: (() => void) | null = null
+
+export function setSessionRefreshHandler(handler: (() => Promise<SessionRefreshResult>) | null): void {
+  sessionRefreshHandler = handler
+}
+
+export function setSessionExpiredHandler(handler: (() => void) | null): void {
+  sessionExpiredHandler = handler
+}
+
 export interface ConnectionContext {
   readonly origin: string
   readonly key: string
@@ -101,11 +137,13 @@ export const apiClient = axios.create({
 })
 
 const requestContexts = new WeakMap<object, ConnectionContext>()
+// Request yang sudah sekali dicoba refresh — jangan ulangi (hindari loop 401).
+const retriedRequests = new WeakSet<object>()
 apiClient.interceptors.request.use((config) => {
   const context = getConnectionContext()
   if (!context.origin) throw { status: null, message: 'Atur origin API yang valid di Pengaturan.' }
   const target = new URL(config.url || '', context.origin)
-  if (target.origin !== context.origin || target.username || target.password || target.hash || config.auth || config.baseURL !== context.origin || !(/^\/api\/v1\/cameras(?:\/|$)/.test(target.pathname) || target.pathname === '/health')) {
+  if (target.origin !== context.origin || target.username || target.password || target.hash || config.auth || config.baseURL !== context.origin || !(/^\/api\/v1\/cameras(?:\/|$)/.test(target.pathname) || /^\/api\/v1\/auth(?:\/|$)/.test(target.pathname) || target.pathname === '/health')) {
     throw { status: null, message: 'Tujuan request API tidak diizinkan.' }
   }
   config.baseURL = context.origin
@@ -115,7 +153,9 @@ apiClient.interceptors.request.use((config) => {
   config.signal = config.signal ? AbortSignal.any([config.signal as AbortSignal, context.signal]) : context.signal
   config.headers.delete('X-API-Key')
   config.headers.delete('Authorization')
-  if (context.key && target.pathname !== '/health') config.headers.set('X-API-Key', context.key)
+  // Bila sudah login, pakai Bearer JWT; bila belum, fallback ke API key.
+  if (accessToken && target.pathname !== '/health') config.headers.set('Authorization', `Bearer ${accessToken}`)
+  else if (context.key && target.pathname !== '/health') config.headers.set('X-API-Key', context.key)
   requestContexts.set(config, context)
   return config
 }, (error: unknown) => { throw error }, { synchronous: true })
@@ -131,6 +171,17 @@ apiClient.interceptors.response.use((response) => {
     if (error.response?.data instanceof Blob) {
       error.response.data = await readErrorBlob(error.response.data)
       if (context) assertCurrentConnection(context)
+    }
+    // Sesi Bearer kedaluwarsa: coba refresh sekali, lalu ulangi request.
+    // Login/refresh sendiri tidak pernah di-retry (menghindari loop).
+    if (error.response?.status === 401 && error.config && !retriedRequests.has(error.config) && sessionRefreshHandler) {
+      const requestUrl = error.config.url ?? ''
+      if (!/\/api\/v1\/auth\/(login|refresh)/.test(requestUrl)) {
+        retriedRequests.add(error.config)
+        const result = await sessionRefreshHandler().catch(() => ({ refreshed: false, sessionDead: false }))
+        if (result.refreshed) return apiClient.request(error.config)
+        if (result.sessionDead) sessionExpiredHandler?.()
+      }
     }
   }
   throw normalizeApiError(error)
@@ -234,7 +285,15 @@ export function normalizeApiError(error: unknown): ApiError {
   if (axios.isCancel(error) || (error instanceof Error && error.name === 'AbortError')) {
     return { status: null, message: 'Permintaan dibatalkan.', cancelled: true }
   }
-  if (axios.isAxiosError(error) && error.response) return apiErrorFromResponse(error.response.status, error.response.data)
+  if (axios.isAxiosError(error) && error.response) {
+    const apiError = apiErrorFromResponse(error.response.status, error.response.data)
+    // Request yang memakai Bearer JWT dan dijawab 401 berarti sesi login
+    // berakhir — bedakan dari API key yang tidak valid.
+    if (error.response.status === 401 && String(error.config?.headers?.Authorization ?? '').startsWith('Bearer ')) {
+      return { ...apiError, message: 'Sesi login berakhir. Masuk kembali.' }
+    }
+    return apiError
+  }
   const normalized = record(error)
   if (normalized && (normalized.status === null || (typeof normalized.status === 'number' && Number.isInteger(normalized.status))) && typeof normalized.message === 'string') {
     const metadata = apiErrorFromResponse(normalized.status ?? 0, { detail: normalized })

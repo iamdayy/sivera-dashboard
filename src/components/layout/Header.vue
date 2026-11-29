@@ -26,22 +26,27 @@
 
         <!-- Auth Actions -->
         <div class="ml-auto flex shrink-0 items-center space-x-3">
-          <div v-if="hasApiKey" class="flex items-center space-x-2">
+          <div v-if="isAuthenticated" class="flex items-center space-x-2">
+            <span class="text-sm text-gray-600 hidden lg:block">{{ authStore.user?.email }} · {{ authStore.roleLabel }}</span>
+            <Button variant="secondary" size="sm" class="min-h-11 min-w-11" @click="logout">
+              Keluar
+            </Button>
+          </div>
+          <div v-else-if="hasApiKey" class="flex items-center space-x-2">
             <span class="text-sm text-gray-600 hidden lg:block">{{ apiStore.accessStatus === 'verified' ? 'Akses kamera terverifikasi' : 'API Key tersimpan' }}</span>
             <Button variant="secondary" size="sm" class="min-h-11 min-w-11" @click="logout">
               Keluar
             </Button>
           </div>
-          <router-link v-else to="/dashboard/settings"
-            aria-label="Masuk / Atur API Key"
+          <router-link v-else to="/login"
+            aria-label="Masuk"
             class="inline-flex min-h-11 items-center px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-            <span class="sm:hidden">API Key</span>
-            <span class="hidden sm:inline">Masuk / Atur API Key</span>
+            Masuk
           </router-link>
         </div>
 
         <!-- Mobile Navigation -->
-        <MobileNav :has-api-key="hasApiKey" @logout="logout" />
+        <MobileNav :has-api-key="hasApiKey" :is-authenticated="isAuthenticated" @logout="logout" />
       </div>
     </div>
   </header>
@@ -50,16 +55,26 @@
 <script setup lang="ts">
 import Button from '@/components/ui/Button.vue'
 import { useApiStore } from '@/stores/api'
+import { useAuthStore } from '@/stores/auth'
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import MobileNav from './MobileNav.vue'
 
+const router = useRouter()
 const apiStore = useApiStore()
+const authStore = useAuthStore()
 
 const hasApiKey = computed(() => apiStore.hasApiKey)
+const isAuthenticated = computed(() => authStore.isAuthenticated)
 
 const apiDocsUrl = computed(() => apiStore.origin ? `${apiStore.origin}/docs` : undefined)
 
-const logout = () => {
+async function logout() {
+  if (isAuthenticated.value) {
+    await authStore.logout()
+    await router.push('/login')
+    return
+  }
   apiStore.clearApiKey()
 }
 </script>

@@ -42,6 +42,11 @@
       </nav>
 
       <div class="ml-auto flex shrink-0 items-center gap-1">
+        <div v-if="isAuthenticated" class="hidden items-center gap-2 rounded-md border border-sheet-border bg-sheet px-3 py-1 md:flex">
+          <span class="max-w-48 truncate text-sm font-medium text-text" :title="authStore.user?.email ?? ''">{{ authStore.user?.email }}</span>
+          <span class="text-xs text-text-muted">{{ authStore.roleLabel }}</span>
+        </div>
+
         <div class="hidden items-center gap-2 rounded-md border border-sheet-border bg-sheet px-3 py-1 md:flex">
           <span class="status-dot shrink-0" :class="healthStatusClass" aria-hidden="true" />
           <span class="text-sm font-medium" :class="healthStatus === 'error' ? 'text-negative' : 'text-text'">
@@ -50,7 +55,7 @@
         </div>
 
         <RouterLink
-          v-if="!hasApiKey"
+          v-if="!hasApiKey && !isAuthenticated"
           to="/dashboard/settings"
           class="btn btn-primary h-11 min-h-11 w-11 min-w-11 p-0"
           aria-label="Atur API Key"
@@ -92,6 +97,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useApiStore } from '@/stores/api'
+import { useAuthStore } from '@/stores/auth'
 import { checkHealth } from '@/services/api'
 import { Menu, Key, LogOut } from '@lucide/vue'
 
@@ -106,6 +112,7 @@ const emit = defineEmits<{
 const router = useRouter()
 const route = useRoute()
 const apiStore = useApiStore()
+const authStore = useAuthStore()
 
 const isMobile = ref(false)
 const healthStatus = ref<'healthy' | 'checking' | 'error'>('checking')
@@ -113,6 +120,7 @@ let healthInterval: ReturnType<typeof setInterval> | null = null
 let disposed = false
 
 const hasApiKey = computed(() => apiStore.hasApiKey)
+const isAuthenticated = computed(() => authStore.isAuthenticated)
 const accessStatus = computed(() => apiStore.accessStatus)
 
 const accessStatusText = computed(() => {
@@ -186,7 +194,12 @@ async function checkBackendHealth() {
   }
 }
 
-function logout() {
+async function logout() {
+  if (isAuthenticated.value) {
+    await authStore.logout()
+    await router.push('/login')
+    return
+  }
   apiStore.clearApiKey()
   router.push('/dashboard/settings')
 }

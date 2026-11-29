@@ -33,7 +33,7 @@ Check `package.json` if a command fails or scripts change. Do not add Vuetify or
 
 1. Inspect the running backend's `/openapi.json`, relevant route declarations, schemas, and tests before adding or changing requests.
 2. Configure the API origin with `VITE_API_BASE_URL`; commit only a safe `.env.example`, never real credentials.
-3. Current backend authentication uses `X-API-Key`; do not blindly copy an old `Authorization: Bearer` example.
+3. Current backend authentication (Fase 3 RBAC, November 2026): end users log in with email + password and receive a JWT access token (15 min, sent as `Authorization: Bearer`, kept in memory only) plus a refresh token. `X-API-Key` remains as fallback for machine access when no user is logged in. Do not invent other auth schemes.
 4. The current backend contract (RTSP → MJPEG live stream since 28 November 2026; MediaMTX/WHEP removed) mounts camera routes at `/api/v1/cameras` and `/api/v1/cameras/{camera_id}/...`. Store only the backend origin; apply the prefix once with `cameraPath()`. `/health`, `/docs`, and `/files` are outside that prefix. Verify deployment paths rather than assuming them.
 5. Use exact multipart field names, response models, enum values, and status codes from the current contract.
 6. Treat IDs as UUID strings.
@@ -53,6 +53,7 @@ Historical note: before the MediaMTX backend update, this file documented unpref
 - Prefer server-side secret handling for production; handle user-entered keys deliberately and never log them.
 - Do not log image contents, credentials, or sensitive camera metadata.
 - Treat API text and uploaded filenames as untrusted input.
+- The refresh token is stored in `localStorage` (backend does not use HttpOnly cookies), so a successful XSS attack could steal it and impersonate the user until it expires or is revoked. Treat this as a known Fase 3 limitation: never render untrusted HTML, never log tokens, and prefer the future HttpOnly-cookie option from the RBAC plan when the backend supports it.
 
 ## Implementation conventions
 
@@ -107,9 +108,9 @@ Before closing work, report the files changed, tests actually run, whether they 
 ## User journey and account-management rules
 
 - Design for one organization in the current release. Keep UI/domain boundaries ready for future multi-organization support, but do not add tenant selectors, organization CRUD, or pretend tenant isolation exists.
-- Primary journey: sign in/session restore (only when supported by the actual auth contract) → dashboard → readiness/setup → create measurement → persisted job status → result review → history/repeat measurement.
-- Before implementing login, logout, invitations, user CRUD, roles, or session refresh, inspect the current backend auth model and OpenAPI. The current API-key header is service/API authentication, not proof that end-user accounts or sessions exist. Do not implement fake frontend-only accounts or store privileged API keys as public VITE_* secrets.
-- Proposed permissions for product design: Administrator manages access and permitted configuration; Operator runs measurements and reviews results; Viewer reads permitted results/history. These are proposed roles, not existing capabilities. Map them to server-enforced permissions only after the auth contract supports them.
+- Primary journey: sign in/session restore (supported since Fase 3 RBAC: login page, Pinia auth store, route guards, silent refresh, logout) → dashboard → readiness/setup → create measurement → persisted job status → result review → history/repeat measurement.
+- Before implementing login, logout, invitations, user CRUD, roles, or session refresh, inspect the current backend auth model and OpenAPI. Login/logout/roles/session refresh are implemented (Fase 1–3); user and API-key CRUD exist in the backend API (Fase 2) but have no dashboard pages yet (Fase 4). Do not implement fake frontend-only accounts or store privileged API keys as public VITE_* secrets.
+- Roles are real and server-enforced since Fase 1–2: Administrator manages access and permitted configuration; Operator runs measurements and reviews results; Viewer reads permitted results/history. The dashboard hides actions the current role cannot perform (Admin hides "Jalankan Prediksi Baru"; Operator/Viewer hide camera management); backend authorization remains the security boundary.
 - Protect routes for usability, but treat backend authorization as the security boundary. Hide or disable actions the current principal cannot perform and handle 401/403, expired sessions, conflicts, and network errors explicitly.
 - User-management UI, if supported by the backend: searchable user list, clear role/status, create/invite through supported flows, role changes with confirmation, deactivate/reactivate with confirmation, and safeguards against removing the last administrator where applicable. Never invent endpoints.
 - Acceptance: a new operator can identify the next setup action; a failed or blocked measurement explains recovery; account/access errors do not look like system outages; history and result access follow permissions; unsupported auth/user-management features are clearly marked unavailable rather than mocked.

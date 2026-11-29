@@ -27,7 +27,7 @@
             </MenuItem>
           </router-link>
         </div>
-        <div class="border-t py-1" v-if="hasApiKey">
+        <div class="border-t py-1" v-if="hasApiKey || isAuthenticated">
           <MenuItem v-slot="{ active, close }" as="template">
             <button type="button" class="flex min-h-11 w-full items-center text-left px-4 py-2 text-sm text-destructive"
               :class="{ 'bg-gray-100 ring-2 ring-inset ring-primary': active }"
@@ -49,6 +49,7 @@ const menuButton = ref<{ $el: HTMLButtonElement } | null>(null)
 
 defineProps<{
   hasApiKey: boolean
+  isAuthenticated?: boolean
 }>()
 
 const emit = defineEmits<{
