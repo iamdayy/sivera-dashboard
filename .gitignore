@@ -42,3 +42,6 @@ test-results/
 playwright-report/
 
 .env
+
+# PhotoRec session files (photorec.se2 was once committed by accident)
+*.se2
